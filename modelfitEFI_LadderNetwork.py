@@ -12,7 +12,12 @@ import create_ladder_network as cln
 
 
 def obj_func(par, zdatal, A, wv, wt, wl):  # objective function for optimizing
-	ret0 = np.sum(np.power((zdatal[:] - cln.create_ladder_network(par, A, wv)), 2))
+	n_heav = 4  # heavier weighting on nearest n_heav values
+	w_heav = 0.8
+	w_light = 0.2
+	vals = cln.create_ladder_network(par, A, wv)
+
+	ret0 = np.mean(np.power((zdatal[:] - cln.create_ladder_network(par, A, wv)), 2))
 	# ret1 = wt * np.sum(np.power(np.diff(par[:16]), 2))  # wt and wl appear to be weights penalizing sudden changes in adjacent resistances
 	# ret2 = wl * np.sum(np.power(np.diff(par[16:]), 2))  # both are currently ignored.
 	# aa_temp = np.reshape(ret0, shape=-1)
@@ -21,7 +26,7 @@ def obj_func(par, zdatal, A, wv, wt, wl):  # objective function for optimizing
 
 	# return just the mean squared error as a scalar
 	return ret0
-	# alternative to include penalties for sudden shifts of resistance between adjance notes
+	# alternative to include penalties for sudden shifts of resistance between adjacent notes
 	# return ret0 + ret 1 + ret2
 
 	# This is the original Matlab code for the inline obj function
@@ -48,7 +53,7 @@ elecorder = range(n_elec) # for devices other than Cochlear
 
 wt_trans = 0.001
 wt_long = 0.002
-#w_dist = [0, 1, 1, 1, 1, 1, 1, .8, .8, .6, .6, .4, .2, 0, 0, 0]
+# w_dist = [0, 1, 1, 1, 1, 1, 1, .8, .8, .6, .6, .4, .2, 0, 0, 0]
 # w_dist = [0, 1, .8, .8, .2, .2, .2, .2, .2, .2, .2, 0, 0, 0, 0, 0]
 w_dist = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 fp_ladder = {'tolfun': 1e-10, 'maxfuneval':20000, 'maxiter': 10000}
@@ -155,6 +160,8 @@ r_bounds = opt.Bounds(np.concatenate((rtlow, rllow)), np.concatenate((rthigh, rl
 r_init_vals = np.concatenate((rtinit, rlinit))
 rout = opt.minimize(obj_func, x0=r_init_vals,  bounds=r_bounds, args = (zdatal, A, wv, wt, wl), options={'disp': True, 'method': 'SLSQP', 'maxiter': 10000})
 r_fitvec = rout.x
+r_error = rout.fun
+print('resid error: ', r_error)
 
 wvz = np.ones((16, 16))
 np.fill_diagonal(wvz, 0.0)  # make diagonal values zero
@@ -184,7 +191,7 @@ zadjust[:] = np.nan
 for i in range(16):  # (just as for the cylindrical cochlear model)
 	icap = np.min([i, 15-i])
 	irng = range(i-icap, i+icap+ 1)
-	print('i, icap, irng:', i, icap, irng)
+	# print('i, icap, irng:', i, icap, irng)
 	zadjust[irng,i] = zestf[irng,i] / zestf_avg[irng,i]
 									# make a static assumption about larger distances
 	zadjust[:irng[0]-1, i] = zadjust[irng[0], i]
